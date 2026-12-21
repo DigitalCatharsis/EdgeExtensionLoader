@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +16,8 @@ namespace EdgeExtensionInstaller;
 
 internal static class Program
 {
-    private const string DeploymentFolderName = "EdgeExtensionInstaller";
+    private const string DeploymentFolderName =
+        "EdgeExtensionInstaller";
 
     private const string PolicyRegistryPath =
         @"Software\Policies\Microsoft\Edge\ExtensionInstallForcelist";
@@ -55,7 +57,7 @@ internal static class Program
             }
             catch
             {
-                // Игнорируем отсутствие интерактивной консоли.
+                // Нет интерактивной консоли.
             }
         }
     }
@@ -77,21 +79,23 @@ internal static class Program
 
         Directory.CreateDirectory(deploymentRoot);
 
-        Console.WriteLine($"Каталог развертывания: {deploymentRoot}");
+        Console.WriteLine(
+            $"Каталог развертывания: {deploymentRoot}");
 
         string configPath = Path.Combine(
             AppContext.BaseDirectory,
             "config.json");
 
-        Console.WriteLine($"Конфигурация: {configPath}");
+        Console.WriteLine(
+            $"Конфигурация: {configPath}");
 
         if (!File.Exists(configPath))
         {
             CreateDefaultConfig(configPath);
 
             Console.WriteLine();
-            Console.WriteLine("Файл config.json не найден.");
-            Console.WriteLine("Создан шаблон конфигурации:");
+            Console.WriteLine("config.json не найден.");
+            Console.WriteLine("Создан шаблон:");
             Console.WriteLine(configPath);
             Console.WriteLine("Заполните его и запустите программу повторно.");
 
@@ -100,22 +104,22 @@ internal static class Program
 
         AppConfig config = LoadConfig(configPath);
 
-        if (config.Extensions == null || config.Extensions.Count == 0)
+        if (config.Extensions == null ||
+            config.Extensions.Count == 0)
         {
             throw new InvalidOperationException(
                 "В config.json не указано ни одного расширения.");
         }
 
-        string edgePath = FindEdgeExecutable(config.EdgeExecutablePath);
+        string edgePath = FindEdgeExecutable(
+            config.EdgeExecutablePath ?? "");
 
         Console.WriteLine($"Microsoft Edge: {edgePath}");
 
         if (!IsDomainJoined())
         {
             throw new InvalidOperationException(
-                "Компьютер не обнаружен в домене Active Directory. " +
-                "Для принудительной установки самостоятельно размещённого " +
-                "расширения Edge требуется доменное присоединение.");
+                "Компьютер не обнаружен в домене Active Directory.");
         }
 
         if (IsEdgeRunning())
@@ -137,11 +141,17 @@ internal static class Program
         Console.WriteLine("========================================");
         Console.WriteLine("Развертывание завершено.");
         Console.WriteLine("========================================");
-
         Console.WriteLine();
-        Console.WriteLine("Важно: CRX, updates.xml и закрытый ключ");
-        Console.WriteLine("сохранены в каталоге развертывания.");
-        Console.WriteLine("Не удаляйте эти файлы.");
+
+        Console.WriteLine(
+            "Исходные каталоги расширений не изменялись.");
+
+        Console.WriteLine(
+            $"Рабочие файлы сохранены в: {deploymentRoot}");
+
+        Console.WriteLine(
+            "Не удаляйте каталог развертывания: он содержит CRX, " +
+            "update manifest и закрытый ключ.");
 
         if (config.OpenExtensionsPage)
         {
@@ -170,13 +180,8 @@ internal static class Program
                     json,
                     JsonOptions);
 
-            if (config == null)
-            {
-                throw new InvalidDataException(
-                    "Не удалось прочитать config.json.");
-            }
-
-            return config;
+            return config ?? throw new InvalidDataException(
+                "Не удалось прочитать config.json.");
         }
         catch (JsonException ex)
         {
@@ -186,7 +191,7 @@ internal static class Program
                 $"Путь: {ex.Path}\n" +
                 $"Строка: {ex.LineNumber}\n" +
                 $"Позиция: {ex.BytePositionInLine}\n\n" +
-                "Для Windows-путей в JSON используйте прямые слеши (/). " +
+                "Для путей Windows используйте прямые слеши (/). " +
                 "Например: D:/Extensions/qweasd/3.2.8_0\n" +
                 "Либо экранируйте обратные слеши двойным символом (\\\\).",
                 ex);
@@ -199,14 +204,14 @@ internal static class Program
         {
             EdgeExecutablePath = "",
             OpenExtensionsPage = true,
-            Extensions =
-            [
-                new ExtensionConfig
+            Extensions = new List<ExtensionConfig>
+            {
+                new()
                 {
                     Path = "D:/Extensions/qweasd/3.2.8_0",
                     PrivateKeyPath = ""
                 }
-            ]
+            }
         };
 
         string json = JsonSerializer.Serialize(
@@ -236,7 +241,8 @@ internal static class Program
         }
 
         string sourcePath = Path.GetFullPath(
-            Environment.ExpandEnvironmentVariables(extension.Path));
+            Environment.ExpandEnvironmentVariables(
+                extension.Path));
 
         if (!Directory.Exists(sourcePath))
         {
@@ -255,8 +261,8 @@ internal static class Program
                 sourceManifestPath);
         }
 
-        DirectoryInfo sourceDirectory = new(sourcePath);
-        DirectoryInfo? parentDirectory = sourceDirectory.Parent;
+        DirectoryInfo? parentDirectory =
+            Directory.GetParent(sourcePath);
 
         if (parentDirectory == null)
         {
@@ -264,7 +270,7 @@ internal static class Program
                 "Не удалось определить имя расширения.");
         }
 
-        // Имя расширения берётся из родительского каталога.
+        // Имя берётся из родительского каталога.
         // Например:
         // D:/Extensions/qweasd/3.2.8_0
         // Имя расширения: qweasd
@@ -274,9 +280,18 @@ internal static class Program
         Console.WriteLine($"Имя: {extensionName}");
         Console.WriteLine($"Исходный каталог: {sourcePath}");
 
-        JsonObject manifest = ReadManifest(sourceManifestPath);
+        // Защита от случайного удаления или копирования
+        // каталога развертывания внутрь исходного каталога.
+        EnsureNoDirectoryOverlap(
+            sourcePath,
+            deploymentRoot);
 
-        string version = GetManifestString(manifest, "version");
+        JsonObject manifest = ReadManifest(
+            sourceManifestPath);
+
+        string version = GetManifestString(
+            manifest,
+            "version");
 
         if (string.IsNullOrWhiteSpace(version))
         {
@@ -284,10 +299,12 @@ internal static class Program
                 "В manifest.json отсутствует version.");
         }
 
-        string manifestVersion =
-            GetManifestString(manifest, "manifest_version");
+        string manifestVersion = GetManifestString(
+            manifest,
+            "manifest_version");
 
-        if (manifestVersion != "2" && manifestVersion != "3")
+        if (manifestVersion != "2" &&
+            manifestVersion != "3")
         {
             throw new InvalidDataException(
                 $"Неподдерживаемый manifest_version: {manifestVersion}");
@@ -304,70 +321,13 @@ internal static class Program
             extensionRoot,
             "source");
 
-        Directory.CreateDirectory(extensionRoot);
+        string stagingSourcePath = Path.Combine(
+            extensionRoot,
+            "source_build");
 
-        if (Directory.Exists(copiedSourcePath))
-        {
-            Directory.Delete(copiedSourcePath, true);
-        }
-
-        CopyDirectory(
-            sourcePath,
-            copiedSourcePath);
-
-        Console.WriteLine($"Рабочая копия: {copiedSourcePath}");
-
-        string keyPath;
-
-        if (!string.IsNullOrWhiteSpace(extension.PrivateKeyPath))
-        {
-            keyPath = Path.GetFullPath(
-                Environment.ExpandEnvironmentVariables(
-                    extension.PrivateKeyPath));
-
-            if (!File.Exists(keyPath))
-            {
-                throw new FileNotFoundException(
-                    $"Закрытый ключ из PrivateKeyPath не найден: {keyPath}",
-                    keyPath);
-            }
-
-            Console.WriteLine($"Используется исходный PEM: {keyPath}");
-        }
-        else
-        {
-            keyPath = Path.Combine(
-                extensionRoot,
-                "private-key.pem");
-
-            if (!File.Exists(keyPath))
-            {
-                Console.WriteLine(
-                    "PrivateKeyPath не указан. Создаю новую пару RSA-ключей.");
-
-                EnsurePrivateKey(keyPath);
-            }
-            else
-            {
-                Console.WriteLine(
-                    $"Используется ранее созданный ключ: {keyPath}");
-            }
-        }
-
-        // Загружаем закрытый ключ один раз.
-        using RSA privateRsa = LoadPrivateKey(keyPath);
-
-        // Получаем DER SubjectPublicKeyInfo.
-        byte[] publicKey = privateRsa.ExportSubjectPublicKeyInfo();
-
-        // Проверяем соответствие ключа из PEM ключу manifest.json.
-        // При отсутствии manifest.key добавляем его.
-        string extensionId = ValidateManifestKey(
-            manifest,
-            privateRsa,
-            publicKey);
-
-        Console.WriteLine($"ID расширения: {extensionId}");
+        string keyPath = Path.Combine(
+            extensionRoot,
+            "private-key.pem");
 
         string updatesXmlPath = Path.Combine(
             extensionRoot,
@@ -375,51 +335,112 @@ internal static class Program
 
         string crxPath = copiedSourcePath + ".crx";
 
-        string updatesXmlUri =
-            new Uri(updatesXmlPath).AbsoluteUri;
+        Directory.CreateDirectory(extensionRoot);
 
-        string crxUri =
-            new Uri(crxPath).AbsoluteUri;
+        // Старую рабочую копию удаляем только из каталога
+        // развертывания, исходный каталог не затрагиваем.
+        DeleteDirectoryIfExists(stagingSourcePath);
 
-        // URL манифеста обновлений.
-        manifest["update_url"] = updatesXmlUri;
+        Console.WriteLine();
+        Console.WriteLine("Создаю отдельную рабочую копию расширения.");
 
-        // Сохраняем публичный ключ в manifest, если его там не было.
-        if (manifest["key"] == null)
+        CopyDirectory(
+            sourcePath,
+            stagingSourcePath);
+
+        Console.WriteLine(
+            $"Рабочая копия: {stagingSourcePath}");
+
+        // Генерируем собственную пару ключей либо используем
+        // уже созданную ранее пару из каталога развертывания.
+        //
+        // PrivateKeyPath из старого config.json намеренно
+        // не используется: теперь ID создаётся установщиком.
+
+        if (!string.IsNullOrWhiteSpace(extension.PrivateKeyPath))
         {
-            manifest["key"] =
-                Convert.ToBase64String(publicKey);
+            Console.WriteLine(
+                "PrivateKeyPath из старой конфигурации игнорируется. " +
+                "Будет использован собственный ключ установщика.");
         }
 
+        using RSA privateRsa = LoadOrCreateManagedKey(
+            keyPath);
+
+        byte[] publicKey =
+            privateRsa.ExportSubjectPublicKeyInfo();
+
+        string extensionId =
+            CalculateExtensionId(publicKey);
+
+        Console.WriteLine();
+        Console.WriteLine("Используется собственная пара RSA-ключей.");
+        Console.WriteLine($"Файл ключа: {keyPath}");
+        Console.WriteLine($"Новый ID расширения: {extensionId}");
+
+        // Меняем manifest только в staging-копии.
         string copiedManifestPath = Path.Combine(
-            copiedSourcePath,
+            stagingSourcePath,
             "manifest.json");
+
+        manifest["key"] = Convert.ToBase64String(publicKey);
+
+        string updatesXmlUri =
+            new Uri(Path.GetFullPath(updatesXmlPath)).AbsoluteUri;
+
+        manifest["update_url"] = updatesXmlUri;
 
         File.WriteAllText(
             copiedManifestPath,
             manifest.ToJsonString(JsonOptions),
             new UTF8Encoding(false));
 
-        if (File.Exists(crxPath))
+        Console.WriteLine();
+        Console.WriteLine("manifest.json в рабочей копии обновлён.");
+        Console.WriteLine("Исходный manifest.json не изменялся.");
+
+        // Сначала упаковываем временную рабочую копию.
+        // Старый установленный CRX при неудаче не удаляется.
+        string stagingCrxPath =
+            stagingSourcePath + ".crx";
+
+        if (File.Exists(stagingCrxPath))
         {
-            File.Delete(crxPath);
+            File.Delete(stagingCrxPath);
         }
 
         PackExtension(
             edgePath,
-            copiedSourcePath,
+            stagingSourcePath,
             keyPath);
 
-        if (!File.Exists(crxPath))
+        if (!File.Exists(stagingCrxPath))
         {
             throw new FileNotFoundException(
                 "Microsoft Edge не создал CRX-файл.",
-                crxPath);
+                stagingCrxPath);
         }
 
-        ValidateCrxFile(crxPath);
+        ValidateCrxFile(stagingCrxPath);
 
-        Console.WriteLine($"CRX создан: {crxPath}");
+        Console.WriteLine(
+            $"CRX успешно создан: {stagingCrxPath}");
+
+        string crxUri =
+            new Uri(Path.GetFullPath(crxPath)).AbsoluteUri;
+
+        // Сохраняем новую сборку в постоянные deployment-пути.
+        ReplaceDeploymentArtifacts(
+            stagingSourcePath,
+            stagingCrxPath,
+            copiedSourcePath,
+            crxPath);
+
+        Console.WriteLine(
+            $"Рабочая копия сохранена: {copiedSourcePath}");
+
+        Console.WriteLine(
+            $"CRX сохранён: {crxPath}");
 
         WriteUpdateManifest(
             updatesXmlPath,
@@ -427,45 +448,18 @@ internal static class Program
             version,
             crxUri);
 
-        Console.WriteLine($"Update manifest: {updatesXmlPath}");
+        Console.WriteLine(
+            $"Update manifest создан: {updatesXmlPath}");
 
         RegisterForceInstallPolicy(
             extensionId,
             updatesXmlUri);
 
         Console.WriteLine(
-            "Политика ExtensionInstallForcelist зарегистрирована.");
+            "ExtensionInstallForcelist зарегистрирована.");
     }
 
-    private static JsonObject ReadManifest(string manifestPath)
-    {
-        try
-        {
-            JsonNode? node = JsonNode.Parse(
-                File.ReadAllText(manifestPath, Encoding.UTF8));
-
-            return node as JsonObject
-                ?? throw new InvalidDataException(
-                    "Корневой объект manifest.json должен быть JSON-объектом.");
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidDataException(
-                $"Ошибка чтения manifest.json: {ex.Message}",
-                ex);
-        }
-    }
-
-    private static string GetManifestString(
-        JsonObject manifest,
-        string propertyName)
-    {
-        JsonNode? node = manifest[propertyName];
-
-        return node?.ToString() ?? "";
-    }
-
-    private static void EnsurePrivateKey(string keyPath)
+    private static RSA LoadOrCreateManagedKey(string keyPath)
     {
         string? directory = Path.GetDirectoryName(keyPath);
 
@@ -477,14 +471,49 @@ internal static class Program
 
         Directory.CreateDirectory(directory);
 
-        using RSA rsa = RSA.Create(2048);
+        if (File.Exists(keyPath))
+        {
+            Console.WriteLine(
+                "Найдена ранее созданная пара ключей. " +
+                "Повторно использую её.");
 
-        string pem = rsa.ExportPkcs8PrivateKeyPem();
+            return LoadPrivateKey(keyPath);
+        }
 
-        File.WriteAllText(
-            keyPath,
-            pem,
-            new UTF8Encoding(false));
+        Console.WriteLine(
+            "Собственная пара ключей ещё не создана. Генерирую RSA-2048.");
+
+        string temporaryKeyPath =
+            keyPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+        try
+        {
+            using (RSA rsa = RSA.Create(2048))
+            {
+                string pem = rsa.ExportPkcs8PrivateKeyPem();
+
+                File.WriteAllText(
+                    temporaryKeyPath,
+                    pem,
+                    new UTF8Encoding(false));
+            }
+
+            File.Move(
+                temporaryKeyPath,
+                keyPath);
+
+            Console.WriteLine(
+                "Новая пара ключей сохранена.");
+        }
+        finally
+        {
+            if (File.Exists(temporaryKeyPath))
+            {
+                File.Delete(temporaryKeyPath);
+            }
+        }
+
+        return LoadPrivateKey(keyPath);
     }
 
     private static RSA LoadPrivateKey(string keyPath)
@@ -497,12 +526,9 @@ internal static class Program
 
         try
         {
-            // Поддерживаются:
-            // -----BEGIN PRIVATE KEY-----
-            // PKCS#8
-            //
-            // -----BEGIN RSA PRIVATE KEY-----
-            // PKCS#1
+            // Поддерживаются PKCS#8 и PKCS#1:
+            // BEGIN PRIVATE KEY
+            // BEGIN RSA PRIVATE KEY
 
             rsa.ImportFromPem(pem);
 
@@ -523,167 +549,47 @@ internal static class Program
             rsa.Dispose();
 
             throw new InvalidDataException(
-                "Не удалось импортировать закрытый RSA-ключ из PEM.\n" +
-                "Поддерживаются форматы BEGIN PRIVATE KEY " +
-                "и BEGIN RSA PRIVATE KEY.\n" +
+                "Не удалось прочитать закрытый RSA-ключ.\n" +
                 $"Файл: {keyPath}\n" +
                 $"Причина: {ex.Message}",
                 ex);
         }
     }
 
-    private static string ValidateManifestKey(
-        JsonObject manifest,
-        RSA privateRsa,
-        byte[] privatePublicDer)
+    private static JsonObject ReadManifest(string manifestPath)
     {
-        string privateKeyId =
-            CalculateExtensionId(privatePublicDer);
-
-        // Если manifest.key отсутствует, используем публичную
-        // часть указанного закрытого ключа.
-        if (manifest["key"] == null)
-        {
-            Console.WriteLine(
-                "В manifest.json отсутствует key. " +
-                "Публичный ключ будет добавлен автоматически.");
-
-            manifest["key"] =
-                Convert.ToBase64String(privatePublicDer);
-
-            return privateKeyId;
-        }
-
-        string manifestKeyBase64;
-
         try
         {
-            manifestKeyBase64 =
-                manifest["key"]!.GetValue<string>();
+            JsonNode? node = JsonNode.Parse(
+                File.ReadAllText(
+                    manifestPath,
+                    Encoding.UTF8));
+
+            return node as JsonObject
+                ?? throw new InvalidDataException(
+                    "Корневой объект manifest.json должен быть JSON-объектом.");
         }
-        catch
+        catch (JsonException ex)
         {
             throw new InvalidDataException(
-                "Поле key в manifest.json должно быть строкой Base64.");
-        }
-
-        if (string.IsNullOrWhiteSpace(manifestKeyBase64))
-        {
-            throw new InvalidDataException(
-                "Поле key в manifest.json пустое.");
-        }
-
-        byte[] manifestPublicDer;
-
-        try
-        {
-            manifestPublicDer =
-                Convert.FromBase64String(manifestKeyBase64);
-        }
-        catch (FormatException ex)
-        {
-            throw new InvalidDataException(
-                "Поле key в manifest.json содержит некорректный Base64.",
+                $"Ошибка чтения manifest.json: {ex.Message}",
                 ex);
         }
-
-        using RSA manifestRsa = RSA.Create();
-
-        try
-        {
-            manifestRsa.ImportSubjectPublicKeyInfo(
-                manifestPublicDer,
-                out int bytesRead);
-
-            if (bytesRead != manifestPublicDer.Length)
-            {
-                throw new CryptographicException(
-                    "После публичного ключа обнаружены лишние данные.");
-            }
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidDataException(
-                "Не удалось импортировать публичный ключ из manifest.json. " +
-                "Ожидается RSA SubjectPublicKeyInfo в Base64.\n" +
-                $"Причина: {ex.Message}",
-                ex);
-        }
-
-        RSAParameters manifestParameters =
-            manifestRsa.ExportParameters(false);
-
-        RSAParameters privateParameters =
-            privateRsa.ExportParameters(false);
-
-        if (manifestParameters.Modulus == null ||
-            manifestParameters.Exponent == null ||
-            privateParameters.Modulus == null ||
-            privateParameters.Exponent == null)
-        {
-            throw new CryptographicException(
-                "Не удалось получить параметры RSA-ключей.");
-        }
-
-        bool sameModulus =
-            NormalizeBigInteger(manifestParameters.Modulus)
-                .SequenceEqual(
-                    NormalizeBigInteger(privateParameters.Modulus));
-
-        bool sameExponent =
-            NormalizeBigInteger(manifestParameters.Exponent)
-                .SequenceEqual(
-                    NormalizeBigInteger(privateParameters.Exponent));
-
-        string manifestId =
-            CalculateExtensionId(manifestPublicDer);
-
-        bool sameId =
-            string.Equals(
-                manifestId,
-                privateKeyId,
-                StringComparison.OrdinalIgnoreCase);
-
-        Console.WriteLine();
-        Console.WriteLine("Проверка ключей:");
-        Console.WriteLine($"  ID из manifest.json: {manifestId}");
-        Console.WriteLine($"  ID из PrivateKeyPath: {privateKeyId}");
-        Console.WriteLine($"  RSA Modulus совпадает: {sameModulus}");
-        Console.WriteLine($"  RSA Exponent совпадает: {sameExponent}");
-        Console.WriteLine($"  ID совпадает: {sameId}");
-
-        if (!sameModulus || !sameExponent || !sameId)
-        {
-            throw new InvalidOperationException(
-                "Публичный ключ в manifest.json не соответствует " +
-                "закрытому ключу из PrivateKeyPath.\n\n" +
-                $"ID из manifest.json: {manifestId}\n" +
-                $"ID из PEM: {privateKeyId}\n\n" +
-                "Указанный PEM не является парным ключом этого расширения. " +
-                "Для сохранения прежнего ID необходимо использовать " +
-                "исходный закрытый ключ расширения.");
-        }
-
-        Console.WriteLine("RSA-ключи совпадают.");
-        Console.WriteLine();
-
-        return privateKeyId;
     }
 
-    private static byte[] NormalizeBigInteger(byte[] value)
+    private static string GetManifestString(
+        JsonObject manifest,
+        string propertyName)
     {
-        int index = 0;
-
-        while (index < value.Length - 1 && value[index] == 0)
-        {
-            index++;
-        }
-
-        return value[index..];
+        return manifest[propertyName]?.ToString() ?? "";
     }
 
     private static string CalculateExtensionId(byte[] publicKeyDer)
     {
+        // ID расширения Chromium:
+        // SHA-256 от DER SubjectPublicKeyInfo,
+        // первые 16 байт, каждый полубайт преобразуется в a-p.
+
         byte[] hash = SHA256.HashData(publicKeyDer);
 
         var result = new StringBuilder(32);
@@ -697,12 +603,277 @@ internal static class Program
         return result.ToString();
     }
 
+    private static void CopyDirectory(
+        string source,
+        string destination)
+    {
+        FileAttributes sourceAttributes =
+            File.GetAttributes(source);
+
+        if ((sourceAttributes & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new InvalidDataException(
+                $"Исходный каталог является ссылкой или reparse point: {source}");
+        }
+
+        Directory.CreateDirectory(destination);
+
+        foreach (string file in Directory.GetFiles(source))
+        {
+            FileAttributes attributes =
+                File.GetAttributes(file);
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidDataException(
+                    $"В исходной папке обнаружена файловая ссылка: {file}");
+            }
+
+            string targetFile = Path.Combine(
+                destination,
+                Path.GetFileName(file));
+
+            File.Copy(
+                file,
+                targetFile,
+                true);
+        }
+
+        foreach (string directory in Directory.GetDirectories(source))
+        {
+            FileAttributes attributes =
+                File.GetAttributes(directory);
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidDataException(
+                    $"В исходной папке обнаружена ссылка на каталог: {directory}");
+            }
+
+            string targetDirectory = Path.Combine(
+                destination,
+                Path.GetFileName(directory));
+
+            CopyDirectory(
+                directory,
+                targetDirectory);
+        }
+    }
+
+    private static void DeleteDirectoryIfExists(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        // Эта функция вызывается только для рабочих каталогов
+        // внутри EdgeExtensionInstaller, не для исходного каталога.
+
+        foreach (string file in Directory.GetFiles(path))
+        {
+            FileAttributes attributes =
+                File.GetAttributes(file);
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                File.Delete(file);
+                continue;
+            }
+
+            File.SetAttributes(
+                file,
+                FileAttributes.Normal);
+
+            File.Delete(file);
+        }
+
+        foreach (string directory in Directory.GetDirectories(path))
+        {
+            FileAttributes attributes =
+                File.GetAttributes(directory);
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                Directory.Delete(directory);
+                continue;
+            }
+
+            DeleteDirectoryIfExists(directory);
+        }
+
+        File.SetAttributes(
+            path,
+            FileAttributes.Directory);
+
+        Directory.Delete(path);
+    }
+
+    private static void ReplaceDeploymentArtifacts(
+        string stagingSourcePath,
+        string stagingCrxPath,
+        string finalSourcePath,
+        string finalCrxPath)
+    {
+        string suffix =
+            ".backup_" + Guid.NewGuid().ToString("N");
+
+        string backupSourcePath =
+            finalSourcePath + suffix;
+
+        string backupCrxPath =
+            finalCrxPath + suffix;
+
+        bool oldSourceMoved = false;
+        bool oldCrxMoved = false;
+
+        bool newSourceMoved = false;
+        bool newCrxMoved = false;
+
+        try
+        {
+            if (Directory.Exists(finalSourcePath))
+            {
+                Directory.Move(
+                    finalSourcePath,
+                    backupSourcePath);
+
+                oldSourceMoved = true;
+            }
+
+            if (File.Exists(finalCrxPath))
+            {
+                File.Move(
+                    finalCrxPath,
+                    backupCrxPath);
+
+                oldCrxMoved = true;
+            }
+
+            Directory.Move(
+                stagingSourcePath,
+                finalSourcePath);
+
+            newSourceMoved = true;
+
+            File.Move(
+                stagingCrxPath,
+                finalCrxPath);
+
+            newCrxMoved = true;
+        }
+        catch
+        {
+            // При ошибке возвращаем прежнюю рабочую сборку.
+
+            if (newCrxMoved && File.Exists(finalCrxPath))
+            {
+                File.Delete(finalCrxPath);
+            }
+
+            if (newSourceMoved &&
+                Directory.Exists(finalSourcePath))
+            {
+                DeleteDirectoryIfExists(finalSourcePath);
+            }
+
+            if (oldSourceMoved &&
+                Directory.Exists(backupSourcePath))
+            {
+                Directory.Move(
+                    backupSourcePath,
+                    finalSourcePath);
+            }
+
+            if (oldCrxMoved &&
+                File.Exists(backupCrxPath))
+            {
+                File.Move(
+                    backupCrxPath,
+                    finalCrxPath);
+            }
+
+            throw;
+        }
+
+        // Новая сборка установлена в deployment-каталог.
+        // Резервные копии старой deployment-сборки больше не нужны.
+
+        if (Directory.Exists(backupSourcePath))
+        {
+            DeleteDirectoryIfExists(backupSourcePath);
+        }
+
+        if (File.Exists(backupCrxPath))
+        {
+            File.Delete(backupCrxPath);
+        }
+    }
+
+    private static void EnsureNoDirectoryOverlap(
+        string sourcePath,
+        string deploymentRoot)
+    {
+        if (AreDirectoriesNested(
+            sourcePath,
+            deploymentRoot))
+        {
+            throw new InvalidOperationException(
+                "Исходный каталог расширения и каталог развертывания " +
+                "пересекаются.\n\n" +
+                $"Исходный каталог: {sourcePath}\n" +
+                $"Каталог развертывания: {deploymentRoot}\n\n" +
+                "Разместите исходное расширение отдельно от " +
+                "EdgeExtensionInstaller. Операция отменена, " +
+                "чтобы исключить изменение исходных файлов.");
+        }
+    }
+
+    private static bool AreDirectoriesNested(
+        string first,
+        string second)
+    {
+        return IsSameOrChild(first, second) ||
+               IsSameOrChild(second, first);
+    }
+
+    private static bool IsSameOrChild(
+        string parent,
+        string candidate)
+    {
+        string normalizedParent =
+            Path.TrimEndingDirectorySeparator(
+                Path.GetFullPath(parent));
+
+        string normalizedCandidate =
+            Path.TrimEndingDirectorySeparator(
+                Path.GetFullPath(candidate));
+
+        if (string.Equals(
+            normalizedParent,
+            normalizedCandidate,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string prefix = Path.EndsInDirectorySeparator(
+            normalizedParent)
+            ? normalizedParent
+            : normalizedParent + Path.DirectorySeparatorChar;
+
+        return normalizedCandidate.StartsWith(
+            prefix,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void PackExtension(
         string edgePath,
         string sourcePath,
         string keyPath)
     {
-        Console.WriteLine("Упаковка CRX...");
+        Console.WriteLine();
+        Console.WriteLine("Упаковка CRX3...");
 
         string tempProfile = Path.Combine(
             Path.GetTempPath(),
@@ -739,7 +910,7 @@ internal static class Program
                     "Не удалось запустить Edge для упаковки CRX.");
             }
 
-            if (!process.WaitForExit(60000))
+            if (!process.WaitForExit(90000))
             {
                 try
                 {
@@ -751,7 +922,7 @@ internal static class Program
                 }
 
                 throw new TimeoutException(
-                    "Edge не завершил упаковку CRX за 60 секунд.");
+                    "Edge не завершил упаковку CRX за 90 секунд.");
             }
 
             if (process.ExitCode != 0)
@@ -765,10 +936,7 @@ internal static class Program
         {
             try
             {
-                if (Directory.Exists(tempProfile))
-                {
-                    Directory.Delete(tempProfile, true);
-                }
+                DeleteDirectoryIfExists(tempProfile);
             }
             catch
             {
@@ -818,7 +986,7 @@ internal static class Program
         if (crxVersion != 3)
         {
             throw new InvalidDataException(
-                $"Ожидался CRX3, но получен формат CRX{crxVersion}.");
+                $"Ожидался CRX3, получен CRX{crxVersion}.");
         }
     }
 
@@ -853,7 +1021,8 @@ internal static class Program
         string updateManifestUri)
     {
         using RegistryKey key =
-            Registry.CurrentUser.CreateSubKey(PolicyRegistryPath)
+            Registry.CurrentUser.CreateSubKey(
+                PolicyRegistryPath)
             ?? throw new InvalidOperationException(
                 "Не удалось открыть раздел политик Microsoft Edge в HKCU.");
 
@@ -902,41 +1071,14 @@ internal static class Program
             policyValue,
             RegistryValueKind.String);
 
+        Console.WriteLine();
+        Console.WriteLine("Записана политика Edge:");
         Console.WriteLine(
-            $"Политика записана: {existingValueName} = {policyValue}");
+            $"{existingValueName} = {policyValue}");
     }
 
-    private static void CopyDirectory(
-        string source,
-        string destination)
-    {
-        Directory.CreateDirectory(destination);
-
-        foreach (string file in Directory.GetFiles(source))
-        {
-            string targetFile = Path.Combine(
-                destination,
-                Path.GetFileName(file));
-
-            File.Copy(
-                file,
-                targetFile,
-                true);
-        }
-
-        foreach (string directory in Directory.GetDirectories(source))
-        {
-            string targetDirectory = Path.Combine(
-                destination,
-                Path.GetFileName(directory));
-
-            CopyDirectory(
-                directory,
-                targetDirectory);
-        }
-    }
-
-    private static string FindEdgeExecutable(string configuredPath)
+    private static string FindEdgeExecutable(
+        string configuredPath)
     {
         if (!string.IsNullOrWhiteSpace(configuredPath))
         {
@@ -1094,13 +1236,16 @@ internal static class Program
 
         public bool OpenExtensionsPage { get; set; } = true;
 
-        public List<ExtensionConfig> Extensions { get; set; } = [];
+        public List<ExtensionConfig> Extensions { get; set; } =
+            new();
     }
 
     private sealed class ExtensionConfig
     {
         public string Path { get; set; } = "";
 
+        // Оставлено для совместимости со старым config.json.
+        // В режиме генерации собственного ID это поле игнорируется.
         public string PrivateKeyPath { get; set; } = "";
     }
 }
