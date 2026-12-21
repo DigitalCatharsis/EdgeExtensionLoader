@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EdgeExtensionLoader")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+314f2fb0a9bad86ca54f927a98a885aa271f352b")]
 [assembly: System.Reflection.AssemblyProductAttribute("EdgeExtensionLoader")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EdgeExtensionLoader")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

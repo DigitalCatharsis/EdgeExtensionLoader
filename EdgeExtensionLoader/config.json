@@ -1,8 +1,11 @@
 {
   "EdgeExecutablePath": "",
-  "ProfileDirectory": "Default",
-  "ExtensionPaths": [
-    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Extensions\\our_extension"
-  ],
-  "OpenExtensionsPage": true
+  "OpenExtensionsPage": true,
+
+  "Extensions": [
+    {
+      "Path": "D:\\blablabla\\qweasd\\3.2.8_0",
+      "PrivateKeyPath": ""
+    }
+  ]
 }

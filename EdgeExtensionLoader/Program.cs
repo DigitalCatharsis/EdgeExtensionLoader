@@ -11,9 +11,7 @@ using System.Xml;
 internal static class Program
 {
     private const string ConfigFileName = "config.json";
-
-    private const string DeploymentFolder =
-        "EdgeExtensionInstaller";
+    private const string DeploymentFolder = "EdgeExtensionInstaller";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -30,47 +28,24 @@ internal static class Program
         catch (Exception ex)
         {
             Console.WriteLine();
-            Console.WriteLine($"ОШИБКА: {ex.Message}");
+            Console.WriteLine("====================================");
+            Console.WriteLine("ОШИБКА");
+            Console.WriteLine("====================================");
+            Console.WriteLine(ex);
             return 1;
         }
     }
 
     private static int Run()
     {
-        string configPath = Path.Combine(
-            AppContext.BaseDirectory,
-            ConfigFileName);
+        Console.WriteLine("EDGE EXTENSION INSTALLER");
+        Console.WriteLine("========================");
+        Console.WriteLine();
 
-        // Создаём конфигурацию при первом запуске.
-        if (!File.Exists(configPath))
-        {
-            CreateDefaultConfig(configPath);
+        // --------------------------------------------------
+        // 1. Создаём рабочий каталог СРАЗУ.
+        // --------------------------------------------------
 
-            Console.WriteLine("Создан config.json.");
-            Console.WriteLine("Заполните пути к расширениям и повторите запуск.");
-
-            return 0;
-        }
-
-        AppConfig config = LoadConfig(configPath);
-
-        if (config.Extensions.Count == 0)
-            throw new InvalidOperationException(
-                "В конфигурации отсутствуют расширения.");
-
-        // Edge должен быть закрыт.
-        if (IsEdgeRunning())
-        {
-            Console.WriteLine(
-                "Закройте Microsoft Edge перед установкой.");
-
-            return 2;
-        }
-
-        string edgePath = FindEdgeExecutable(
-            config.EdgeExecutablePath);
-
-        // Постоянный каталог распространения.
         string localAppData = Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData);
 
@@ -80,15 +55,85 @@ internal static class Program
 
         Directory.CreateDirectory(deploymentRoot);
 
-        var results = new List<BuiltExtension>();
+        Console.WriteLine($"Рабочий каталог: {deploymentRoot}");
+        Console.WriteLine($"Каталог приложения: {AppContext.BaseDirectory}");
 
-        var names = new HashSet<string>(
-            StringComparer.OrdinalIgnoreCase);
+        // --------------------------------------------------
+        // 2. Загружаем конфигурацию.
+        // --------------------------------------------------
 
-        Console.WriteLine("=== EDGE EXTENSION INSTALLER ===");
+        string configPath = Path.Combine(
+            AppContext.BaseDirectory,
+            ConfigFileName);
+
+        Console.WriteLine($"Конфигурация: {configPath}");
+        Console.WriteLine($"Конфигурация существует: {File.Exists(configPath)}");
         Console.WriteLine();
 
-        // Этап 1. Сборка расширений.
+        if (!File.Exists(configPath))
+        {
+            CreateDefaultConfig(configPath);
+
+            Console.WriteLine("Создан config.json.");
+            Console.WriteLine("Заполните конфигурацию и запустите программу повторно.");
+
+            return 0;
+        }
+
+        AppConfig config = LoadConfig(configPath);
+
+        if (config.Extensions.Count == 0)
+            throw new InvalidOperationException(
+                "В config.json не указано ни одного расширения.");
+
+        // --------------------------------------------------
+        // 3. Проверяем Edge.
+        // --------------------------------------------------
+
+        string edgePath = FindEdgeExecutable(
+            config.EdgeExecutablePath);
+
+        Console.WriteLine($"Microsoft Edge: {edgePath}");
+
+        if (IsEdgeRunning())
+        {
+            Console.WriteLine();
+            Console.WriteLine("Edge уже запущен.");
+            Console.WriteLine("Полностью закройте браузер и повторите запуск.");
+
+            return 2;
+        }
+
+        // --------------------------------------------------
+        // 4. Проверяем домен.
+        // --------------------------------------------------
+
+        bool domainJoined = IsActiveDirectoryJoined();
+
+        Console.WriteLine(
+            $"Присоединение к Active Directory: {domainJoined}");
+
+        Console.WriteLine();
+
+        if (!domainJoined)
+        {
+            Console.WriteLine(
+                "Внимание: компьютер не обнаружен в Active Directory.");
+
+            Console.WriteLine(
+                "Пакеты будут подготовлены, но автоматическая " +
+                "принудительная установка будет пропущена.");
+        }
+
+        // --------------------------------------------------
+        // 5. Собираем расширения.
+        // --------------------------------------------------
+
+        var builtExtensions = new List<BuiltExtension>();
+
+        var extensionNames = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase);
+
         foreach (ExtensionConfig extension in config.Extensions)
         {
             string sourcePath = ResolvePath(
@@ -98,13 +143,15 @@ internal static class Program
             string extensionName = GetExtensionDirectoryName(
                 sourcePath);
 
-            if (!names.Add(extensionName))
+            if (!extensionNames.Add(extensionName))
             {
                 throw new InvalidOperationException(
-                    $"Повторяется имя расширения: {extensionName}");
+                    $"Повторное имя расширения: {extensionName}");
             }
 
-            Console.WriteLine($"Обработка: {extensionName}");
+            Console.WriteLine("------------------------------------");
+            Console.WriteLine($"Расширение: {extensionName}");
+            Console.WriteLine($"Исходный путь: {sourcePath}");
 
             BuiltExtension result = BuildExtension(
                 sourcePath,
@@ -114,67 +161,65 @@ internal static class Program
                 edgePath,
                 Path.GetDirectoryName(configPath)!);
 
-            results.Add(result);
+            builtExtensions.Add(result);
 
-            Console.WriteLine($"  ID: {result.ExtensionId}");
-            Console.WriteLine($"  Версия: {result.Version}");
-            Console.WriteLine($"  CRX: {result.CrxPath}");
+            Console.WriteLine($"ID: {result.ExtensionId}");
+            Console.WriteLine($"Версия: {result.Version}");
+            Console.WriteLine($"CRX: {result.CrxPath}");
+            Console.WriteLine($"XML: {result.UpdateXmlPath}");
+            Console.WriteLine("Сборка завершена.");
             Console.WriteLine();
         }
 
-        // Этап 2. Проверяем возможность автоматической установки.
-        if (!IsActiveDirectoryJoined())
+        // --------------------------------------------------
+        // 6. Регистрируем расширения.
+        // --------------------------------------------------
+
+        if (!domainJoined)
         {
             Console.WriteLine(
-                "Автоматическая установка невозможна.");
-
-            Console.WriteLine(
-                "Компьютер не присоединён к Active Directory.");
-
-            Console.WriteLine();
-            Console.WriteLine(
-                "CRX-пакеты успешно подготовлены:");
-
-            foreach (var result in results)
-                Console.WriteLine(result.CrxPath);
-
-            Console.WriteLine();
-            Console.WriteLine(
-                "Для автоматической установки сторонних расширений " +
-                "через политику Edge требуется управляемое устройство.");
-
-            Console.WriteLine(
-                "На обычном ПК потребуется поддерживаемая ручная установка.");
+                "Автоматическая установка пропущена.");
 
             return 3;
         }
 
-        // Этап 3. Регистрируем расширения.
-        foreach (BuiltExtension result in results)
+        foreach (BuiltExtension extension in builtExtensions)
         {
-            RegisterExtension(result);
+            RegisterExtension(extension);
 
             Console.WriteLine(
-                $"Зарегистрировано: {result.ExtensionName}");
+                $"Зарегистрировано в политике Edge: {extension.ExtensionName}");
         }
 
-        // Этап 4. Запускаем Edge без специальных параметров загрузки.
-        // Расширения должны обнаруживаться через политику.
+        // --------------------------------------------------
+        // 7. Запускаем Edge.
+        // --------------------------------------------------
+
         if (config.OpenExtensionsPage)
         {
+            Console.WriteLine();
+            Console.WriteLine("Запуск Edge...");
+
             StartEdge(edgePath, "edge://extensions/");
         }
 
         Console.WriteLine();
-        Console.WriteLine("Установка зарегистрирована.");
+        Console.WriteLine("====================================");
+        Console.WriteLine("ОБРАБОТКА ЗАВЕРШЕНА");
+        Console.WriteLine("====================================");
+        Console.WriteLine();
+
         Console.WriteLine(
-            "Расширения будут загружаться средствами Edge.");
+            "Проверьте установку на странице edge://extensions/");
+
+        Console.WriteLine(
+            "Также проверьте edge://policy/ на наличие ExtensionInstallForcelist.");
 
         return 0;
     }
 
     // ==================================================
-    // CONFIG
+    // CONFIGURATION
     // ==================================================
 
     private static AppConfig LoadConfig(string path)
@@ -198,7 +243,7 @@ internal static class Program
             {
                 new()
                 {
-                    Path = @"%LOCALAPPDATA%\MyEdgeExtensions\our_extension\3.2.8_0",
+                    Path = @"D:\Plugins\our_extension\3.2.8_0",
                     PrivateKeyPath = ""
                 }
             }
@@ -214,8 +259,10 @@ internal static class Program
         string path,
         string baseDirectory)
     {
-        path = Environment.ExpandEnvironmentVariables(
-            path.Trim());
+        if (string.IsNullOrWhiteSpace(path))
+            throw new InvalidDataException("Пустой путь в конфигурации.");
+
+        path = Environment.ExpandEnvironmentVariables(path.Trim());
 
         return Path.GetFullPath(
             Path.IsPathRooted(path)
@@ -238,16 +285,16 @@ internal static class Program
         if (!Directory.Exists(sourcePath))
             throw new DirectoryNotFoundException(sourcePath);
 
-        string originalManifest = Path.Combine(
+        string manifestPath = Path.Combine(
             sourcePath,
             "manifest.json");
 
-        if (!File.Exists(originalManifest))
+        if (!File.Exists(manifestPath))
             throw new FileNotFoundException(
-                "Не найден manifest.json.", originalManifest);
+                "В каталоге отсутствует manifest.json.",
+                manifestPath);
 
-        // Проверяем оригинальный манифест.
-        JsonObject manifest = ReadManifest(originalManifest);
+        JsonObject manifest = ReadManifest(manifestPath);
 
         string version = manifest["version"]?.GetValue<string>()
             ?? throw new InvalidDataException(
@@ -262,7 +309,6 @@ internal static class Program
             throw new InvalidDataException(
                 $"Неподдерживаемая версия манифеста: {manifestVersion}");
 
-        // Постоянный каталог конкретного расширения.
         string extensionRoot = Path.Combine(
             deploymentRoot,
             extensionName);
@@ -287,16 +333,19 @@ internal static class Program
 
         string? keyDirectory = Path.GetDirectoryName(keyPath);
 
-        if (!string.IsNullOrEmpty(keyDirectory))
+        if (!string.IsNullOrWhiteSpace(keyDirectory))
             Directory.CreateDirectory(keyDirectory);
 
-        // Копируем исходники, не изменяя оригинал.
+        Console.WriteLine("Копирование исходников...");
+
         if (Directory.Exists(stagedSource))
             Directory.Delete(stagedSource, true);
 
         CopyDirectory(sourcePath, stagedSource);
 
-        // Проверяем/создаём постоянный ключ.
+        // Создаём или проверяем постоянный ключ.
+        Console.WriteLine("Проверка ключа подписи...");
+
         EnsurePrivateKey(keyPath);
 
         byte[] publicKey;
@@ -308,15 +357,17 @@ internal static class Program
             publicKey = rsa.ExportSubjectPublicKeyInfo();
         }
 
-        // Если оригинал содержит собственный ключ,
-        // он обязан совпадать с используемым PEM.
+        // Проверяем существующий публичный ключ в манифесте.
         ValidateManifestKey(manifest, publicKey);
 
         string extensionId = CalculateExtensionId(publicKey);
 
-        // Указываем локальный XML для обновления.
+        Console.WriteLine($"Вычисленный ID: {extensionId}");
+
+        // URL локального update manifest.
         string updateUrl = new Uri(updateXmlPath).AbsoluteUri;
 
+        // Записываем update_url в копию манифеста.
         string stagedManifestPath = Path.Combine(
             stagedSource,
             "manifest.json");
@@ -331,11 +382,12 @@ internal static class Program
             stagedManifest.ToJsonString(JsonOptions),
             new UTF8Encoding(false));
 
-        // Удаляем предыдущую сборку.
+        // Удаляем предыдущий пакет.
         if (File.Exists(crxPath))
             File.Delete(crxPath);
 
-        // Упаковываем средствами Chromium/Edge.
+        Console.WriteLine("Упаковка CRX...");
+
         PackExtension(
             edgePath,
             stagedSource,
@@ -347,10 +399,13 @@ internal static class Program
             new FileInfo(crxPath).Length == 0)
         {
             throw new InvalidOperationException(
-                "Edge не создал CRX-файл.");
+                "CRX не был создан.");
         }
 
-        // Создаём локальный update manifest.
+        Console.WriteLine(
+            $"Размер CRX: {new FileInfo(crxPath).Length} байт");
+
+        // Формируем XML.
         CreateUpdateXml(
             updateXmlPath,
             extensionId,
@@ -390,7 +445,7 @@ internal static class Program
         if (manifest["key"] == null)
             return;
 
-        string? key = manifest["key"]?.GetValue<string>();
+        string? key = manifest["key"]!.GetValue<string>();
 
         if (string.IsNullOrWhiteSpace(key))
             throw new InvalidDataException(
@@ -402,8 +457,9 @@ internal static class Program
         if (!manifestPublicKey.SequenceEqual(publicKey))
         {
             throw new InvalidOperationException(
-                "Ключ PEM не соответствует ключу в manifest.json. " +
-                "Укажите исходный закрытый ключ в config.json.");
+                "Публичный ключ в manifest.json не совпадает " +
+                "с ключом PrivateKeyPath. Используйте исходный " +
+                "закрытый ключ расширения.");
         }
     }
 
@@ -416,7 +472,11 @@ internal static class Program
         if (File.Exists(path))
         {
             using RSA rsa = RSA.Create();
+
             rsa.ImportFromPem(File.ReadAllText(path));
+
+            Console.WriteLine("Используется существующий ключ.");
+
             return;
         }
 
@@ -428,16 +488,14 @@ internal static class Program
                 new UTF8Encoding(false));
         }
 
-        Console.WriteLine(
-            $"Создан ключ подписи: {path}");
+        Console.WriteLine($"Создан новый ключ: {path}");
     }
 
     // ==================================================
     // EXTENSION ID
     // ==================================================
 
-    private static string CalculateExtensionId(
-        byte[] publicKey)
+    private static string CalculateExtensionId(byte[] publicKey)
     {
         byte[] hash = SHA256.HashData(publicKey);
 
@@ -485,8 +543,6 @@ internal static class Program
             info.ArgumentList.Add(
                 $"--pack-extension-key={keyPath}");
 
-            // Изолированный профиль, чтобы не использовать
-            // существующую пользовательскую сессию.
             info.ArgumentList.Add(
                 $"--user-data-dir={tempProfile}");
 
@@ -496,47 +552,33 @@ internal static class Program
                 ?? throw new InvalidOperationException(
                     "Не удалось запустить упаковщик Edge.");
 
-            Stopwatch timer = Stopwatch.StartNew();
+            Console.WriteLine(
+                "Ожидание завершения упаковки (до 60 секунд)...");
 
-            long previousLength = -1;
-            int stableChecks = 0;
+            bool exited = process.WaitForExit(60000);
 
-            while (timer.Elapsed < TimeSpan.FromSeconds(45))
-            {
-                if (File.Exists(crxPath))
-                {
-                    long length = new FileInfo(crxPath).Length;
-
-                    if (length > 0 && length == previousLength)
-                        stableChecks++;
-                    else
-                        stableChecks = 0;
-
-                    previousLength = length;
-
-                    if (stableChecks >= 4)
-                        break;
-                }
-
-                if (process.HasExited)
-                    break;
-
-                Thread.Sleep(250);
-            }
-
-            if (!process.HasExited)
+            if (!exited)
             {
                 process.Kill(entireProcessTree: true);
                 process.WaitForExit();
+
+                throw new TimeoutException(
+                    "Упаковщик Edge не завершился за 60 секунд.");
+            }
+
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Упаковщик Edge завершился с кодом {process.ExitCode}.");
             }
 
             if (!File.Exists(crxPath) ||
                 new FileInfo(crxPath).Length == 0)
             {
                 throw new InvalidOperationException(
-                    "Не удалось упаковать расширение. " +
-                    "Проверьте поддержку --pack-extension " +
-                    "в установленной версии Edge.");
+                    "Edge завершился, но CRX не появился. " +
+                    "Возможно, текущая версия Edge не поддерживает " +
+                    "параметр --pack-extension.");
             }
         }
         finally
@@ -549,7 +591,8 @@ internal static class Program
                 }
                 catch
                 {
-                    // Временный профиль можно удалить позже.
+                    Console.WriteLine(
+                        $"Не удалось удалить временный каталог: {tempProfile}");
                 }
             }
         }
@@ -584,12 +627,20 @@ internal static class Program
         writer.WriteAttributeString("protocol", "2.0");
 
         writer.WriteStartElement("app");
-        writer.WriteAttributeString("appid", extensionId);
+
+        writer.WriteAttributeString(
+            "appid",
+            extensionId);
 
         writer.WriteStartElement("updatecheck");
 
-        writer.WriteAttributeString("codebase", crxUrl);
-        writer.WriteAttributeString("version", version);
+        writer.WriteAttributeString(
+            "codebase",
+            crxUrl);
+
+        writer.WriteAttributeString(
+            "version",
+            version);
 
         writer.WriteEndElement();
         writer.WriteEndElement();
@@ -599,7 +650,7 @@ internal static class Program
     }
 
     // ==================================================
-    // EDGE REGISTRY POLICY
+    // REGISTRY
     // ==================================================
 
     private static void RegisterExtension(
@@ -616,8 +667,7 @@ internal static class Program
         string policyValue =
             $"{extension.ExtensionId};{extension.UpdateUrl}";
 
-        // Если расширение уже зарегистрировано,
-        // обновляем его запись.
+        // Проверяем, не зарегистрировано ли расширение ранее.
         foreach (string valueName in key.GetValueNames())
         {
             string? existing =
@@ -638,11 +688,14 @@ internal static class Program
                     policyValue,
                     RegistryValueKind.String);
 
+                Console.WriteLine(
+                    $"Обновлена регистрация: {valueName}");
+
                 return;
             }
         }
 
-        // Ищем свободный номер списка.
+        // Находим свободный номер.
         int index = 1;
 
         while (key.GetValue(index.ToString()) != null)
@@ -652,6 +705,9 @@ internal static class Program
             index.ToString(),
             policyValue,
             RegistryValueKind.String);
+
+        Console.WriteLine(
+            $"Создана запись реестра: {index}");
     }
 
     // ==================================================
@@ -690,7 +746,7 @@ internal static class Program
             if (result != 0)
             {
                 throw new InvalidOperationException(
-                    $"NetGetJoinInformation: код {result}");
+                    $"NetGetJoinInformation вернул код {result}.");
             }
 
             return status == NetJoinStatus.Domain;
@@ -703,7 +759,7 @@ internal static class Program
     }
 
     // ==================================================
-    // EDGE EXECUTABLE
+    // EDGE SEARCH
     // ==================================================
 
     private static string FindEdgeExecutable(
@@ -746,11 +802,6 @@ internal static class Program
                 return candidate;
         }
 
-        string[] registryPaths =
-        {
-            @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe"
-        };
-
         foreach (RegistryHive hive in new[]
                  {
                      RegistryHive.LocalMachine,
@@ -768,33 +819,31 @@ internal static class Program
                     using RegistryKey baseKey =
                         RegistryKey.OpenBaseKey(hive, view);
 
-                    foreach (string registryPath in registryPaths)
-                    {
-                        using RegistryKey? key =
-                            baseKey.OpenSubKey(registryPath);
+                    using RegistryKey? key =
+                        baseKey.OpenSubKey(
+                            @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe");
 
-                        string? value =
-                            key?.GetValue(null) as string;
+                    string? path = key?.GetValue(null) as string;
 
-                        if (string.IsNullOrWhiteSpace(value))
-                            continue;
+                    if (string.IsNullOrWhiteSpace(path))
+                        continue;
 
-                        value = Environment.ExpandEnvironmentVariables(
-                            value.Trim('"'));
+                    path = Environment.ExpandEnvironmentVariables(
+                        path.Trim('"'));
 
-                        if (File.Exists(value))
-                            return value;
-                    }
+                    if (File.Exists(path))
+                        return path;
                 }
                 catch
                 {
-                    // Переходим к следующему варианту.
+                    // Пробуем следующую ветку.
                 }
             }
         }
 
         throw new FileNotFoundException(
-            "Не удалось найти Microsoft Edge.");
+            "Не удалось найти Microsoft Edge. " +
+            "Укажите EdgeExecutablePath вручную.");
     }
 
     // ==================================================
@@ -808,11 +857,11 @@ internal static class Program
 
         try
         {
-            return processes.Any(p =>
+            return processes.Any(process =>
             {
                 try
                 {
-                    return !p.HasExited;
+                    return !process.HasExited;
                 }
                 catch
                 {
@@ -843,7 +892,7 @@ internal static class Program
     }
 
     // ==================================================
-    // FILE HELPERS
+    // DIRECTORY HELPERS
     // ==================================================
 
     private static string GetExtensionDirectoryName(
@@ -854,14 +903,11 @@ internal static class Program
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new InvalidDataException(
-                "Не удалось определить имя расширения " +
-                "по родительскому каталогу версии.");
+                "Не удалось определить имя расширения.");
         }
 
-        string invalidChars = new(
-            Path.GetInvalidFileNameChars());
-
-        if (name.IndexOfAny(invalidChars.ToCharArray()) >= 0)
+        if (name.IndexOfAny(
+            Path.GetInvalidFileNameChars()) >= 0)
         {
             throw new InvalidDataException(
                 "Недопустимое имя каталога расширения.");
@@ -884,13 +930,15 @@ internal static class Program
                 destination,
                 fileName);
 
-            File.Copy(file, destinationFile, overwrite: true);
+            File.Copy(
+                file,
+                destinationFile,
+                overwrite: true);
         }
 
         foreach (string directory in Directory.GetDirectories(source))
         {
-            string directoryName =
-                Path.GetFileName(directory);
+            string directoryName = Path.GetFileName(directory);
 
             CopyDirectory(
                 directory,
@@ -900,7 +948,7 @@ internal static class Program
 }
 
 // ======================================================
-// CONFIG MODELS
+// CONFIGURATION MODELS
 // ======================================================
 
 internal sealed class AppConfig
@@ -918,6 +966,10 @@ internal sealed class ExtensionConfig
 
     public string PrivateKeyPath { get; set; } = "";
 }
+
+// ======================================================
+// BUILD RESULT
+// ======================================================
 
 internal sealed class BuiltExtension
 {
