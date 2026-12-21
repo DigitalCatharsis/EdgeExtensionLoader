@@ -1,0 +1,15 @@
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\bin\Debug\net9.0\EdgeExtensionLoader.exe
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\bin\Debug\net9.0\EdgeExtensionLoader.deps.json
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\bin\Debug\net9.0\EdgeExtensionLoader.runtimeconfig.json
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\bin\Debug\net9.0\EdgeExtensionLoader.dll
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\bin\Debug\net9.0\EdgeExtensionLoader.pdb
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.GeneratedMSBuildEditorConfig.editorconfig
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.AssemblyInfoInputs.cache
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.AssemblyInfo.cs
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.csproj.CoreCompileInputs.cache
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.dll
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\refint\EdgeExtensionLoader.dll
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.pdb
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExtensionLoader.genruntimeconfig.cache
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\ref\EdgeExtensionLoader.dll
+D:\Study\C#\EdgeExtensionLoader\EdgeExtensionLoader\obj\Debug\net9.0\EdgeExte.66A6D3E4.Up2Date

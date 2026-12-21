@@ -1,0 +1,8 @@
+{
+  "EdgeExecutablePath": "",
+  "ProfileDirectory": "Default",
+  "ExtensionPaths": [
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Extensions\\our_extension"
+  ],
+  "OpenExtensionsPage": true
+}
