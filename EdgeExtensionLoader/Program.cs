@@ -618,58 +618,62 @@ internal static class Program
     // CRX VALIDATION AND NAME
     // --------------------------------------------------
 
-    private static string ReadExtensionName(string path)
+
+    static string ReadExtensionName(string crxPath)
     {
-        using FileStream stream = File.OpenRead(path);
+        using var fs = new FileStream(crxPath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        byte[] header = new byte[12];
+        using var reader = new BinaryReader(fs);
 
-        if (stream.Read(header, 0, header.Length) != 12)
-            throw new InvalidDataException("CRX повреждён.");
+        // CRX3: magic (4 bytes), version (4 bytes), header size (4 bytes).
+        if (fs.Length < 12)
+            throw new InvalidDataException("CRX-файл слишком короткий.");
 
-        if (System.Text.Encoding.ASCII.GetString(
-            header, 0, 4) != "Cr24")
-            throw new InvalidDataException(
-                "Файл не является CRX.");
+        var magic = reader.ReadBytes(4);
 
-        uint version = BitConverter.ToUInt32(header, 4);
+        if (System.Text.Encoding.ASCII.GetString(magic) != "Cr24")
+            throw new InvalidDataException("Файл не является CRX.");
+
+        uint version = reader.ReadUInt32();
+        uint headerSize = reader.ReadUInt32();
 
         if (version != 3)
-            throw new InvalidDataException(
-                $"Поддерживается CRX3. Получен CRX{version}.");
-
-        uint headerSize = BitConverter.ToUInt32(header, 8);
+            throw new InvalidDataException($"Поддерживается CRX3. Обнаружена версия: {version}.");
 
         long zipOffset = 12L + headerSize;
 
-        if (zipOffset >= stream.Length)
-            throw new InvalidDataException(
-                "Некорректный заголовок CRX.");
+        if (zipOffset >= fs.Length)
+            throw new InvalidDataException("Некорректный размер заголовка CRX.");
 
-        stream.Position = zipOffset;
+        // Создаём отдельный поток, начинающийся непосредственно с ZIP-данных.
+        using var zipStream = new MemoryStream();
+
+        fs.Position = zipOffset;
+        fs.CopyTo(zipStream);
+        zipStream.Position = 0;
 
         using var archive = new System.IO.Compression.ZipArchive(
-            stream,
+            zipStream,
             System.IO.Compression.ZipArchiveMode.Read,
-            true);
+            leaveOpen: false);
 
-        var manifestEntry = archive.GetEntry("manifest.json")
-            ?? throw new InvalidDataException(
-                "В CRX отсутствует manifest.json.");
+        var manifestEntry = archive.GetEntry("manifest.json");
 
-        using var reader = new StreamReader(manifestEntry.Open());
+        if (manifestEntry == null)
+            throw new InvalidDataException("В CRX отсутствует manifest.json.");
 
-        using JsonDocument document =
-            JsonDocument.Parse(reader.ReadToEnd());
+        using var manifestStream = manifestEntry.Open();
 
-        JsonElement root = document.RootElement;
+        using var document = System.Text.Json.JsonDocument.Parse(manifestStream);
 
-        if (!root.TryGetProperty("name", out JsonElement name))
-            throw new InvalidDataException(
-                "В manifest.json отсутствует name.");
+        var root = document.RootElement;
 
-        return name.GetString() ?? "Unknown extension";
+        if (!root.TryGetProperty("name", out var name))
+            throw new InvalidDataException("В manifest.json отсутствует поле name.");
+
+        return name.GetString() ?? "Неизвестное расширение";
     }
+
 
     private sealed class AppConfig
     {
