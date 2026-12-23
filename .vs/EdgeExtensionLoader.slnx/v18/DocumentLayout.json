@@ -3,16 +3,20 @@
   "WorkspaceRootPath": "D:\\Study\\C#\\EdgeExtensionLoader\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|d:\\study\\c#\\edgeextensionloader\\edgeextensionloader\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|solutionrelative:edgeextensionloader\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
       "AbsoluteMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|d:\\study\\c#\\edgeextensionloader\\edgeextensionloader\\config.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
       "RelativeMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|solutionrelative:edgeextensionloader\\config.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
     },
     {
+      "AbsoluteMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|d:\\study\\c#\\edgeextensionloader\\edgeextensionloader\\app.manifest||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|solutionrelative:edgeextensionloader\\app.manifest||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|d:\\study\\c#\\edgeextensionloader\\edgeextensionloader\\edgeextensionloader.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
       "RelativeMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|solutionrelative:edgeextensionloader\\edgeextensionloader.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|d:\\study\\c#\\edgeextensionloader\\edgeextensionloader\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{25693334-1FE3-185D-3AFB-38C66BAC2113}|EdgeExtensionLoader\\EdgeExtensionLoader.csproj|solutionrelative:edgeextensionloader\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
   ],
   "DocumentGroupContainers": [
@@ -26,39 +30,55 @@
           "Children": [
             {
               "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "app.manifest",
+              "DocumentMoniker": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\app.manifest",
+              "RelativeDocumentMoniker": "EdgeExtensionLoader\\app.manifest",
+              "ToolTip": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\app.manifest",
+              "RelativeToolTip": "EdgeExtensionLoader\\app.manifest",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA4AAAALAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001203|",
+              "WhenOpened": "2026-12-23T12:28:05.384Z",
+              "EditorCaption": "",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
               "DocumentIndex": 2,
               "Title": "EdgeExtensionLoader.csproj",
               "DocumentMoniker": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\EdgeExtensionLoader.csproj",
               "RelativeDocumentMoniker": "EdgeExtensionLoader\\EdgeExtensionLoader.csproj",
               "ToolTip": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\EdgeExtensionLoader.csproj",
               "RelativeToolTip": "EdgeExtensionLoader\\EdgeExtensionLoader.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAQAAAAXAAAAAAAAAA==",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABUAAAAKAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
               "WhenOpened": "2026-12-21T11:14:53.487Z",
+              "EditorCaption": "",
               "OwnerCaption": "EdgeExtensionLoader.csproj"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 0,
               "Title": "config.json",
               "DocumentMoniker": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\config.json",
               "RelativeDocumentMoniker": "EdgeExtensionLoader\\config.json",
               "ToolTip": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\config.json",
               "RelativeToolTip": "EdgeExtensionLoader\\config.json",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAkAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
               "WhenOpened": "2026-12-21T11:13:07.69Z",
+              "EditorCaption": "",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 0,
+              "DocumentIndex": 3,
               "Title": "Program.cs",
               "DocumentMoniker": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\Program.cs",
               "RelativeDocumentMoniker": "EdgeExtensionLoader\\Program.cs",
               "ToolTip": "D:\\Study\\C#\\EdgeExtensionLoader\\EdgeExtensionLoader\\Program.cs",
               "RelativeToolTip": "EdgeExtensionLoader\\Program.cs",
-              "ViewState": "AgIAAMUEAAAAAAAAAAAcwOMEAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAJMCAAAAAAAAAAAQwK8CAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-12-21T11:11:32.707Z",
               "EditorCaption": "",

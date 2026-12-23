@@ -1,11 +1,9 @@
 {
   "EdgeExecutablePath": "",
   "OpenExtensionsPage": true,
-
   "Extensions": [
     {
-      "Path": "D:\\blablabla\\qweasd\\3.2.8_0",
-      "PrivateKeyPath": ""
+      "Path": "D:/Extensions/plugin.crx"
     }
   ]
 }
